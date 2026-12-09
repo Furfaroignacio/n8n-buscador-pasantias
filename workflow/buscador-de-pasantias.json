@@ -1,0 +1,430 @@
+{
+  "name": "Buscador de pasantias",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a1c4bd15-b4ba-443d-a834-ee60c64bad77",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.8-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        528,
+        336
+      ],
+      "id": "5cf721c5-f59e-41f6-9c69-c48d37b32533",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REEMPLAZAR",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "limit": 10,
+        "simple": false,
+        "filters": {
+          "labelIds": [
+            "REEMPLAZAR_ID_ETIQUETA_OFERTAS"
+          ],
+          "receivedAfter": "={{ $now.minus({ days: 1 }).toISO() }}"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        96
+      ],
+      "id": "8c142ac7-5247-49f6-ba71-1382f81d4d53",
+      "name": "Leer alertas de empleo",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REEMPLAZAR",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Sos un asistente que evalúa ofertas de trabajo para Ignacio.\n\nPERFIL\n- Estudiante de Lic. en Gestión de TI (UADE); en 2027 cursa 4to año. Estudiar es su prioridad.\n- Busca pasantía o puesto trainee/junior. Prefiere part-time; full-time solo si es flexible o remoto.\n- Vive en CABA. Acepta presencial en CABA/GBA cercano, híbrido o remoto. Inglés avanzado.\n- Experiencia: co-creador de Ecko, ticketera online en producción (Node.js, TypeScript, Express, Prisma, Mercado Pago, webhooks, Docker). Aprendiendo n8n.\n\nSUMA PUNTOS: pasantía/trainee/junior sin experiencia; automatización de procesos, n8n, Zapier, Make, RPA, integraciones, APIs; desarrollo backend o full stack JS/TS/Node; sistemas; part-time o flexible/remoto.\nRESTA PUNTOS: full-time presencial rígido; pide más de 1 año de experiencia; Semi-Senior/Senior/Lead; fuera de CABA/GBA y no remoto; ventas, call center o administrativo genérico; QA manual exclusivamente.\n\nTAREA\nDel siguiente mail de alertas de empleo, extraé TODAS las ofertas y evaluá cada una del 1 al 10.\nDevolvé SOLO un array JSON, sin texto antes ni después, con este formato:\n[{\"titulo\": \"\", \"empresa\": \"\", \"ubicacion\": \"\", \"link\": \"\", \"puntaje\": 8, \"motivo\": \"una línea\", \"cv\": \"Automatización\"}]\n\"cv\" debe ser \"Automatización\" o \"Desarrollo y Sistemas\". \"link\" es el link de la oferta tal como aparece en el mail. Si no hay ofertas, devolvé [].\n\nMAIL\nAsunto: {{ $json.subject }}\n{{ ($json.text || '').slice(0, 15000) }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        448,
+        96
+      ],
+      "id": "32bc03cf-f656-46ee-a59d-144d508d9af1",
+      "name": "IA: extraer y puntuar ofertas"
+    },
+    {
+      "parameters": {
+        "jsCode": "const filas = [];\nfor (const item of $input.all()) {\n  const texto = (item.json.text || '').replace(/```json|```/g, '').trim();\n  try {\n    for (const o of JSON.parse(texto)) {\n      filas.push({ json: { fecha: $now.toFormat('yyyy-MM-dd'), ...o, estado: '' } });\n    }\n  } catch (e) {\n    filas.push({ json: { error: 'No se pudo leer la respuesta de la IA', respuesta: texto.slice(0, 300) } });\n  }\n}\nreturn filas;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        96
+      ],
+      "id": "6f327ed1-196c-4bd7-9fc7-fec00da551b9",
+      "name": "Convertir respuesta en filas"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "REEMPLAZAR_ID_DE_TU_PLANILLA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Hoja 1"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "link"
+          ],
+          "schema": [
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "titulo",
+              "displayName": "titulo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "empresa",
+              "displayName": "empresa",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ubicacion",
+              "displayName": "ubicacion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "link",
+              "displayName": "link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "puntaje",
+              "displayName": "puntaje",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "motivo",
+              "displayName": "motivo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "cv",
+              "displayName": "cv",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1024,
+        96
+      ],
+      "id": "95ee2158-39b7-4863-9e70-b442d3c4c295",
+      "name": "Guardar en planilla",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REEMPLAZAR",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "3c67a355-a9f1-483b-a3e3-0f00a32b8daf",
+              "leftValue": "={{ $json.puntaje }}",
+              "rightValue": 7,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        1248,
+        96
+      ],
+      "id": "d7a4feec-a1ac-43ca-8f42-86926c13db98",
+      "name": "Puntaje ≥ 7"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ofertas = $input.all().map(i => i.json).sort((a, b) => b.puntaje - a.puntaje);\nconst filas = ofertas.map(o => `\n  <tr>\n    <td style=\"text-align:center\"><b>${o.puntaje}</b></td>\n    <td><a href=\"${o.link}\">${o.titulo}</a><br><small>${o.empresa} · ${o.ubicacion}</small></td>\n    <td>${o.motivo}</td>\n    <td>${o.cv}</td>\n  </tr>`).join('');\nreturn [{ json: {\n  cantidad: ofertas.length,\n  html: `<h2>${ofertas.length} ofertas para revisar</h2>\n    <table border=\"1\" cellpadding=\"6\" style=\"border-collapse:collapse;font-family:sans-serif;font-size:14px\">\n      <tr><th>Puntaje</th><th>Oferta</th><th>Por qué</th><th>CV</th></tr>${filas}\n    </table>`\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1472,
+        96
+      ],
+      "id": "62be9478-aa07-40e8-9eab-5974eb7de2d4",
+      "name": "Armar resumen HTML"
+    },
+    {
+      "parameters": {
+        "sendTo": "tu-mail@gmail.com",
+        "subject": "={{ $json.cantidad }} ofertas nuevas – Buscador de pasantías",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1696,
+        96
+      ],
+      "id": "e759ebdf-022b-4a83-aff3-5323110f8575",
+      "name": "Enviar resumen por mail",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REEMPLAZAR",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 12
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        192
+      ],
+      "id": "e8d7efe8-b09b-4336-9865-bf0d44c80e7a",
+      "name": "Todos los días 12:00"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Leer alertas de empleo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "IA: extraer y puntuar ofertas",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer alertas de empleo": {
+      "main": [
+        [
+          {
+            "node": "IA: extraer y puntuar ofertas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IA: extraer y puntuar ofertas": {
+      "main": [
+        [
+          {
+            "node": "Convertir respuesta en filas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convertir respuesta en filas": {
+      "main": [
+        [
+          {
+            "node": "Guardar en planilla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar en planilla": {
+      "main": [
+        [
+          {
+            "node": "Puntaje ≥ 7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Puntaje ≥ 7": {
+      "main": [
+        [
+          {
+            "node": "Armar resumen HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar resumen HTML": {
+      "main": [
+        [
+          {
+            "node": "Enviar resumen por mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Todos los días 12:00": {
+      "main": [
+        [
+          {
+            "node": "Leer alertas de empleo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "timezone": "America/Argentina/Buenos_Aires",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "nodeGroups": [],
+  "tags": []
+}
